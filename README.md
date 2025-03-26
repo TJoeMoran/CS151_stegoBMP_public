@@ -16,7 +16,7 @@ At the conclusion of this lab assignment, participants should be able to:
 > Image Source: [The Threat of Digital Steganography-cloaked Malware to U.S. Critical infrastracture Systems](https://z3r0trust.medium.com/the-threat-of-digital-steganography-cloaked-malware-to-u-s-critical-infrastructure-systems-aff428db8ac7)
 
 ## Assignment details
-In this assignment, you will need to create a command line tool called stegoBMP that encodes massage in BMP files (specifically 24 bits BMP files without compression) using LSB (least significant bit) technique. The tool will accept command line arguments. -d, -e, -f, and -o called flags. The flags can be used in a different order. -d flag stands for decoding, -e flag stands for encoding, -f specifies the name of the input file, -o specifies the name of the output file. -f flag and -o flag must be followed by the file name.
+In this assignment, you will need to create a command line tool called stegoBMP that encodes message in BMP files (specifically 24 bits BMP files without compression) using LSB (least significant bit) technique. The tool will accept command line arguments. -d, -e, -f, and -o called flags. The flags can be used in a different order. -d flag stands for decoding, -e flag stands for encoding, -f specifies the name of the input file, -o specifies the name of the output file. -f flag and -o flag must be followed by the file name.
 The examples of legal command line arguments are below:
 ```bash
  ./stegoBMP -e -f cover.bmp -o secret.bmp
