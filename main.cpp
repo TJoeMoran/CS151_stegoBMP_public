@@ -1,126 +1,74 @@
+/**
+ * @file main.cpp
+ * @author Joseph Moran
+ * @brief This is a digital steganography command line tool.
+ * @version 0.1
+ * @date 2025-03-14
+ */
 #include <iostream>
 #include <fstream>
 #include <cstdint>
 #include <string>
-#include <cstring>
 #include "stego.h"
-
 using std::cout;
-using std::cerr;
 using std::cin;
-using std::fstream;
 
 int main(int argc, char*argv[])
 {
-    //check for a valid set of arguments
-    if(strcmp(argv[0], "./stegoBMP") || argc < 4 || argc > 6)
+    //check for a valid range of arguments
+    if(!checkArgNum(argc))
     {
-        cout << "Error: the arguments you entered are invalid#1\n";
+        cout << "Error: you entered too many or too few arguments\n\n";
         showHelp();
         exit(1);  
     }
 
     //check for encoding or decoding flags
-    int choice;
-    bool foundE = false,
-            foundD = false;
-    for(int i = 1; i < argc; i++)
+    int choice = getChoice(argc, argv);
+    if(!choice)
     {
-        if(!strcmp(argv[i],"-e") && !foundE)
-        {
-            choice = 1;
-            foundE = true;
-            break;
-        }
-        else if(!strcmp(argv[i],"-d") && !foundD)
-        {
-            choice = 2;
-            foundD = true;
-            break;
-        }
-    }
-    if(!foundE && !foundD)
-    {
-        cout << "Error: the arguments you entered are invalid#2\n";
+        cout << "Error: you must include an encoding or decoding flag\n\n";
         showHelp();
         exit(1);   
     }
+
+    //indicates file opening mode - 1 for input/output, 2 for output only, 3 for input only
+    int fileMode;
 
     //ENCODING STEP
     if(choice == 1 && argc == 6)
     {
         //get names of input and output images
         char *inputPic, *outputPic;
-        bool foundInput = false,
-             foundOutput = false;
-        for(int i = 1; i < argc-1; i++)
+        bool foundI = findInput(argc, argv, inputPic);
+        bool foundO = findOutput(argc, argv, outputPic);
+        //check if file names were not found
+        if(!foundI || !foundO)
         {
-            if(!strcmp(argv[i],"-f") && !foundInput)
-            {
-                inputPic = argv[i+1]; //file name for input
-                foundInput = true;
-            }
-            else if(!strcmp(argv[i],"-o") && !foundOutput)
-            {
-                outputPic = argv[i+1]; //file name for output
-                foundOutput = true;
-            }
-        }
-        if(!foundInput || !foundOutput)
-        {
-            cout << "Error: the arguments you entered are invalid#3\n";
+            cout << "Error: you must specify an input and output file\n\n";
             showHelp();
             exit(1);   
         }
 
-        //open input image file
-        fstream picture(inputPic, std::ios::binary | std::ios::in | std::ios::out);
-        if(!picture)
-        {
-            cerr << "Error opening file\n";
-            exit(1);
-        }
+        //open input image
+        fileMode = 1;  //input and output
+        Image pic1(inputPic, fileMode);
 
         //Read first 2 bytes
-        char magic[2];
-        if(!picture.read(magic, sizeof(magic)))
+        if(!pic1.isBMP())
         {
-            cerr << "Error reading first 2 bytes\n";
-            exit(1);
-        }
-        if(magic[0] != 'B' || magic[1] != 'M')
-        {
-            cerr << "Error: input file is not a BMP file\n";
+            cout << "Error: input file is not a BMP file\n\n";
             exit(1);
         }
 
         //read file size
-        picture.seekg(2, std::ios::beg);
-        uint32_t size;
-        if(!picture.read(reinterpret_cast<char*>(&size),4))
-        {
-            std::cerr << "Error reading file size\n";
-            exit(1);
-        }
-
+        uint32_t size = pic1.getSize();
+        
         //read offset
-        picture.seekg(10, std::ios::beg);
-        uint32_t offset;
-        if(!picture.read(reinterpret_cast<char*>(&offset),4))
-        {
-            cerr << "Error reading offset bytes\n";
-            exit(1);
-        }
-
+        uint32_t offset = pic1.getOffset();
+        
         //read compression
-        picture.seekg(16, std::ios::cur);
-        uint32_t compression;
-        if(!picture.read(reinterpret_cast<char*>(&compression),4))
-        {
-            std::cerr << "Error reading compression\n";
-            exit(1);
-        }
-        if(compression)
+        if(pic1.isCompressed())
         {
             cout << "Error: input file is compressed and cannot be processed.\n";
             exit(1);
@@ -132,9 +80,10 @@ int main(int argc, char*argv[])
         //display prompt
         std::string message;
         cout << "Ready to encode message!\n";
-        cout << "Enter the message you would like to encode in " << inputPic << " (" << maxLength << " characters or less): \n";
+        cout << "Enter the message you would like to encode in the image " << inputPic << " (" << maxLength << " characters or less): \n";
         std::getline(cin, message);
 
+        //check message length
         while(message.length() > maxLength)
         {
             cout << "Message is too long to fit inside the given image\n";
@@ -143,33 +92,24 @@ int main(int argc, char*argv[])
         }
 
         //open new file to contain encoded message
-        fstream messagePic(outputPic, std::ios::binary | std::ios::out);
-        if(!messagePic)
-        {
-            cerr << "Error opening file\n";
-            exit(1);
-        }
-
+        fileMode = 2; //output only
+        Image pic2(outputPic, fileMode);
+        
         //copy first 6 bytes
-        uint8_t intro[6];
-        picture.seekg(0L, std::ios::beg);//move to beginning of file
-        picture.read(reinterpret_cast<char*>(intro), sizeof(intro));//read first 6 bytes
-        messagePic.write(reinterpret_cast<char*>(intro), sizeof(intro));
-
+        copyBytes(0, 6, pic1, pic2);
+        
         //write message size into file header
         uint32_t length = message.length();
-        messagePic.write(reinterpret_cast<char*>(&length), sizeof(length));
+        (pic2.getObject())->write(reinterpret_cast<char*>(&length), sizeof(length));
 
         //copy rest of header
-        uint8_t header[offset-10];
-        picture.seekg(10, std::ios::beg);
-        picture.read(reinterpret_cast<char*>(header), sizeof(header));
-        messagePic.write(reinterpret_cast<char*>(header), sizeof(header));
-
+        copyBytes(10, offset-10, pic1, pic2);
+        
+        //encode message
         //copy pixel array
         uint8_t pixels[size-offset];
-        picture.seekg(offset, std::ios::beg);
-        picture.read(reinterpret_cast<char*>(pixels), sizeof(pixels));
+        (pic1.getObject())->seekg(offset, std::ios::beg);
+        (pic1.getObject())->read(reinterpret_cast<char*>(pixels), sizeof(pixels));
 
         //encode message
         for(size_t i = 0; i < length; i++)
@@ -187,83 +127,54 @@ int main(int argc, char*argv[])
             }
         }
 
-        messagePic.write(reinterpret_cast<char*>(pixels), sizeof(pixels));
+        (pic2.getObject())->write(reinterpret_cast<char*>(pixels), sizeof(pixels));
     }
 
     //DECODING STEP
     else if(choice == 2 && argc == 4)
     {
         //get name of input image
-        char* inputPic;
-        bool foundInput = false;
-        for(int i = 1; i < argc-1; i++)
+        char *inputPic;
+        bool foundI = findInput(argc, argv, inputPic);
+        //check if file names were not found
+        if(!foundI)
         {
-            if(!strcmp(argv[i],"-f"))
-            {
-                inputPic = argv[i+1]; //file name for input
-                foundInput = true;
-                break;
-            }
-        }
-        if(!foundInput)
-        {
-            cout << "Error: the arguments you entered are invalid#4\n";
+            cout << "Error: you must specify an input file\n\n";
             showHelp();
             exit(1);   
         }
 
         //open picture to read message from
-        fstream codePic(inputPic, std::ios::in | std::ios::binary);
-        if(!codePic)
-        {
-            cerr << "Error opening file\n";
-            exit(1);
-        }
+        fileMode = 3;  //input and output
+        Image pic3(inputPic, fileMode);
 
         //Read first 2 bytes
-        char magic[2];
-        if(!codePic.read(magic, sizeof(magic)))
+        if(!pic3.isBMP())
         {
-            std::cerr << "Error reading first 2 bytes\n";
+            cout << "Error: input file is not a BMP file\n";
             exit(1);
-        }
-        if(magic[0] != 'B' || magic[1] != 'M')
-        {
-            cerr << "Error: input file is not a BMP file\n";
         }
 
         //read offset
-        codePic.seekg(10, std::ios::beg);
-        uint32_t offset;
-        if(!codePic.read(reinterpret_cast<char*>(&offset),4))
-        {
-            cerr << "Error reading offset bytes\n";
-            exit(1);
-        }
+        uint32_t offset = pic3.getOffset();
 
         //read compression
-        codePic.seekg(16, std::ios::cur);
-        uint32_t compression;
-        if(!codePic.read(reinterpret_cast<char*>(&compression),4))
-        {
-            std::cerr << "Error reading compression\n";
-            exit(1);
-        }
-        if(compression)
+        if(pic3.isCompressed())
         {
             cout << "Error: input file is compressed and cannot be processed.\n";
+            exit(1);
         }
         
-        uint32_t codeLength;
         //read size of encoded message
-        codePic.seekg(6, std::ios::beg);
-        codePic.read(reinterpret_cast<char*>(&codeLength), sizeof(codeLength));
+        uint32_t codeLength;
+        (pic3.getObject())->seekg(6, std::ios::beg);
+        (pic3.getObject())->read(reinterpret_cast<char*>(&codeLength), sizeof(codeLength));
 
         //read portion containing message
         std::string codeMessage = "";
         uint8_t secretPixels[codeLength*8]; 
-        codePic.seekg(offset, std::ios::beg);
-        codePic.read(reinterpret_cast<char*>(secretPixels), sizeof(secretPixels));
+        (pic3.getObject())->seekg(offset, std::ios::beg);
+        (pic3.getObject())->read(reinterpret_cast<char*>(secretPixels), sizeof(secretPixels));
 
         //decode message from pixels
         for(size_t i = 0; i < codeLength; i++)
@@ -293,7 +204,7 @@ int main(int argc, char*argv[])
     }
     else  //if # of arguments does not fit with choice
     {
-        cout << "Error: the arguments you entered are invalid#5\n";
+        cout << "Error: the arguments you entered are invalid\n\n";
         showHelp();   
     }
 

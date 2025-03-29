@@ -30,4 +30,8 @@
 *.exe
 *.out
 *.app
-NICcp.bmp
+stegoBMP
+
+# Other
+*.bmp
+*.json
