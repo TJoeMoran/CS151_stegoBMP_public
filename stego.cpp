@@ -115,7 +115,7 @@ bool Image::isCompressed()
 Image::~Image()
 {
     mObject.close();
-    cout << "Destructor is called\n";
+    //cout << "Destructor is called\n";
 }
 
 /**
