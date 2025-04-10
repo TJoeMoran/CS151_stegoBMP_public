@@ -18,7 +18,7 @@ using std::cerr;
 class Image
 {
 public:
-    Image() {}  //open file
+    Image() {}  //default constructor
     Image(char* fileName, int mode);  //open for reading or writing based on choice/flag
     bool isBMP();
     uint32_t getSize();
@@ -28,6 +28,7 @@ public:
     const std::fstream* getObject()const {
         return &mObject;
     }
+    ~Image(); //close file
 private:
     std::fstream mObject;
     uint32_t mSize;

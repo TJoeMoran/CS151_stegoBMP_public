@@ -128,6 +128,7 @@ int main(int argc, char*argv[])
         }
 
         (pic2.getObject())->write(reinterpret_cast<char*>(pixels), sizeof(pixels));
+        cout << "Message encoded successfully\n";
     }
 
     //DECODING STEP

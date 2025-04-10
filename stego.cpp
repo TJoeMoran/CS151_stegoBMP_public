@@ -112,6 +112,12 @@ bool Image::isCompressed()
     return false;
 }
 
+Image::~Image()
+{
+    mObject.close();
+    cout << "Destructor is called\n";
+}
+
 /**
  * @brief Displays a help menu before exiting the program
  * when the user enters an invalid list of arguments in the command line
